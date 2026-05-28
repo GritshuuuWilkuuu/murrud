@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Murdude ja osade leidmise harjutamine</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .quiz-container {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            padding: 30px;
+            box-sizing: border-box;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            font-size: 24px;
+            margin-top: 0;
+        }
+        .progress {
+            font-size: 14px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+            text-align: right;
+        }
+        .question {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            line-height: 1.5;
+        }
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        @media (max-width: 480px) {
+            .options-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .option-btn {
+            background-color: #ecf0f1;
+            border: 2px solid #bdc3c7;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+        .option-btn:hover:not(:disabled) {
+            background-color: #3498db;
+            color: white;
+            border-color: #3498db;
+        }
+        .option-btn:disabled {
+            cursor: not-allowed;
+        }
+        .correct {
+            background-color: #2ecc71 !important;
+            color: white !important;
+            border-color: #2ecc71 !important;
+        }
+        .incorrect {
+            background-color: #e74c3c !important;
+            color: white !important;
+            border-color: #e74c3c !important;
+        }
+        .feedback {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            min-height: 24px;
+            text-align: center;
+        }
+        .feedback.success { color: #2ecc71; }
+        .feedback.error { color: #e74c3c; }
+        
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+        }
+        .primary-btn {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 25px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        .primary-btn:hover {
+            background-color: #2980b9;
+        }
+        .hide {
+            display: none !important;
+        }
+        .results-screen {
+            text-align: center;
+        }
+        .score-display {
+            font-size: 48px;
+            font-weight: bold;
+            color: #3498db;
+            margin: 20px 0;
+        }
+        .review-list {
+            text-align: left;
+            margin: 20px 0;
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .review-item {
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+        .review-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <div id="quiz-screen">
+        <h1>Murdude ja osade leidmine</h1>
+        <div class="progress" id="progress-text">Küsimus 1 / 10</div>
+        <div class="question" id="question-text">Laetakse küsimust...</div>
+        
+        <div class="options-grid" id="options-container">
+            </div>
+        
+        <div class="feedback" id="feedback-text"></div>
+        
+        <div class="controls">
+            <button class="primary-btn hide" id="next-btn">Edasi</button>
+        </div>
+    </div>
+
+    <div id="results-screen" class="results-screen hide">
+        <h1>Test on lõpetatud!</h1>
+        <p>Sinu tulemus:</p>
+        <div class="score-display" id="score-text">0 / 10</div>
+        <p id="motivation-text"></p>
+        
+        <h3>Sinu vastuste ülevaade:</h3>
+        <div class="review-list" id="review-container"></div>
+        
+        <button class="primary-btn" id="restart-btn" style="width: 100%; margin-top: 10px;">Alusta uuesti</button>
+    </div>
+</div>
+
+<script>
+    // 1. ÜLESANNETE BAASI GENEREERIMINE (Täpselt 100 unikaalset ülesannet)
+    const questionPool = [];
+    const usedTexts = new Set();
+
+    // Erinevad murrud (lihtsad ja keerulisemad)
+    const fractions = [
+        {a:1, b:2}, {a:1, b:3}, {a:2, b:3}, {a:1, b:4}, {a:3, b:4},
+        {a:1, b:5}, {a:2, b:5}, {a:3, b:5}, {a:4, b:5}, {a:1, b:6},
+        {a:5, b:6}, {a:1, b:7}, {a:2, b:7}, {a:3, b:7}, {a:1, b:8},
+        {a:3, b:8}, {a:5, b:8}, {a:7, b:8}, {a:1, b:9}, {a:2, b:9},
+        {a:4, b:9}, {a:5, b:9}, {a:7, b:9}, {a:8, b:9}, {a:1, b:10},
+        {a:3, b:10}, {a:7, b:10}, {a:9, b:10}
+    ];
+
+    // Genereerime esimest tüüpi ülesandeid (Osa leidmine tervikust) -> nt: 2/3 arvust 15 on?
+    for (let f of fractions) {
+        for (let m = 2; m <= 8; m++) {
+            let N = f.b * m;
+            let ans = f.a * m;
+            let qText = `${f.a}/${f.b} arvust ${N} on?`;
+            if (!usedTexts.has(qText) && questionPool.length < 50) {
+                usedTexts.add(qText);
+                questionPool.push({ question: qText, answer: ans });
+            }
+        }
+    }
+
+    // Genereerime teist tüüpi ülesandeid (Terviku leidmine osa järgi) -> nt: Kui 3/4 arvust on 12, siis arv on?
+    for (let f of fractions) {
+        for (let m = 2; m <= 8; m++) {
+            let X = f.a * m;
+            let ans = f.b * m;
+            let qText = `Kui ${f.a}/${f.b} arvust on ${X}, siis see arv on?`;
+            if (!usedTexts.has(qText) && questionPool.length < 100) {
+                usedTexts.add(qText);
+                questionPool.push({ question: qText, answer: ans });
+            }
+        }
+    }
+
+    // 2. MÄNGU LOOGIKA JA MUUTUJAD
+    let currentQuestions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let selectedReview = [];
+
+    // HTML elemendid
+    const quizScreen = document.getElementById('quiz-screen');
+    const resultsScreen = document.getElementById('results-screen');
+    const progressText = document.getElementById('progress-text');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const feedbackText = document.getElementById('feedback-text');
+    const nextBtn = document.getElementById('next-btn');
+    const scoreText = document.getElementById('score-text');
+    const motivationText = document.getElementById('motivation-text');
+    const reviewContainer = document.getElementById('review-container');
+    const restartBtn = document.getElementById('restart-btn');
+
+    // Funktsioon massiivi segamiseks (Fisher-Yates algoritm)
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // Genereeri valevastused õige vastuse ümber
+    function generateOptions(correctAns) {
+        const options = [correctAns];
+        while (options.length < 4) {
+            let offset = Math.floor(Math.random() * 13) - 6; // -6 kuni +6
+            let wrongAns = correctAns + offset;
+            
+            // Täiendavad loogilised vead (nt kahekordne või poole väiksem väärtus)
+            if (Math.random() > 0.7) wrongAns = correctAns * 2;
+            
+            if (wrongAns > 0 && !options.includes(wrongAns)) {
+                options.push(wrongAns);
+            }
+        }
+        return shuffle(options);
+    }
+
+    // Uue testi alustamine ja seadistamine
+    function startQuiz() {
+        // Segame algse 100 ülesandega baasi ja valime esimesed 10
+        shuffle(questionPool);
+        currentQuestions = questionPool.slice(0, 10);
+        
+        currentIndex = 0;
+        score = 0;
+        selectedReview = [];
+        
+        resultsScreen.classList.add('hide');
+        quizScreen.classList.remove('hide');
+        
+        loadQuestion();
+    }
+
+    // Küsimuse kuvamine lehel
+    function loadQuestion() {
+        nextBtn.classList.add('hide');
+        feedbackText.textContent = '';
+        feedbackText.className = 'feedback';
+        optionsContainer.innerHTML = '';
+        
+        const currentQ = currentQuestions[currentIndex];
+        progressText.textContent = `Küsimus ${currentIndex + 1} / 10`;
+        questionText.textContent = currentQ.question;
+        
+        const options = generateOptions(currentQ.answer);
+        
+        options.forEach(opt => {
+            const button = document.createElement('button');
+            button.className = 'option-btn';
+            button.textContent = opt;
+            button.addEventListener('click', () => checkAnswer(button, opt, currentQ.answer));
+            optionsContainer.appendChild(button);
+        });
+    }
+
+    // Vastuse kontrollimine
+    function checkAnswer(selectedBtn, selectedValue, correctValue) {
+        // Lukustame kõik nupud
+        const allButtons = optionsContainer.querySelectorAll('.option-btn');
+        allButtons.forEach(btn => btn.disabled = true);
+        
+        const isCorrect = selectedValue === correctValue;
+        
+        // Salvestame tulemuse ülevaate jaoks
+        selectedReview.push({
+            question: currentQuestions[currentIndex].question,
+            userAns: selectedValue,
+            correctAns: correctValue,
+            isCorrect: isCorrect
+        });
+
+        if (isCorrect) {
+            selectedBtn.classList.add('correct');
+            feedbackText.textContent = 'Õige vastus!';
+            feedbackText.classList.add('success');
+            score++;
+        } else {
+            selectedBtn.classList.add('incorrect');
+            feedbackText.textContent = `Vale. Õige vastus oli ${correctValue}.`;
+            feedbackText.classList.add('error');
+            
+            // Näitame, milline oli õige nupp
+            allButtons.forEach(btn => {
+                if (parseInt(btn.textContent) === correctValue) {
+                    btn.classList.add('correct');
+                }
+            });
+        }
+        
+        nextBtn.classList.remove('hide');
+        if (currentIndex === 9) {
+            nextBtn.textContent = 'Vaata tulemusi';
+        } else {
+            nextBtn.textContent = 'Edasi';
+        }
+    }
+
+    // Tulemuste ekraani kuvamine
+    function showResults() {
+        quizScreen.classList.add('hide');
+        resultsScreen.classList.remove('hide');
+        
+        scoreText.textContent = `${score} / 10`;
+        
+        // Motivatsioonitekst vastavalt skoorile
+        if (score === 10) {
+            motivationText.textContent = 'Täiuslik! Sa valdad murde ja osi suurepäraselt!';
+        } else if (score >= 7) {
+            motivationText.textContent = 'Väga hea tulemus! Sul on asjad hästi selged.';
+        } else if (score >= 5) {
+            motivationText.textContent = 'Keskpärane tulemus. Harjutamine teeb meistriks!';
+        } else {
+            motivationText.textContent = 'Tasub veel korra reeglid üle vaadata ja uuesti proovida!';
+        }
+        
+        // Vastuste ülevaate koostamine
+        reviewContainer.innerHTML = '';
+        selectedReview.forEach((item, index) => {
+            const reviewItem = document.createElement('div');
+            reviewItem.className = 'review-item';
+            reviewItem.innerHTML = `
+                <strong>${index + 1}. ${item.question}</strong><br>
+                Sinu vastus: <span style="color: ${item.isCorrect ? '#2ecc71' : '#e74c3c'}">${item.userAns}</span> | 
+                Õige vastus: <span style="color: #2ecc71">${item.correctAns}</span>
+            `;
+            reviewContainer.appendChild(reviewItem);
+        });
+    }
+
+    // Sündmuste kuulajad nuppudele
+    nextBtn.addEventListener('click', () => {
+        currentIndex++;
+        if (currentIndex < 10) {
+            loadQuestion();
+        } else {
+            showResults();
+        }
+    });
+
+    restartBtn.addEventListener('click', startQuiz);
+
+    // Käivitame testi automaatselt lehe laadimisel
+    window.onload = startQuiz;
+</script>
+
+</body>
+</html>
